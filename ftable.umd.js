@@ -627,10 +627,16 @@ class FtableModal {
 }
 
 class FTableFormBuilder {
-    constructor(options) {
+    constructor(options, table = null) {
         this.options = options;
+        this.table = table;
         this.dependencies = new Map(); // Track field dependencies
         this.optionsCache = new FTableOptionsCache();
+    }
+
+    // Prefix generated element ids so multiple tables/forms on one page stay unique.
+    _uniqueId(base) {
+        return this.table ? this.table.uniqueId(base) : base;
     }
 
     // Get options for a field, respecting context ('search' prefers searchOptions over options).
@@ -685,7 +691,7 @@ class FTableFormBuilder {
         const container = FTableDOMHelper.create('div', {
             className: (field.type != 'hidden' ? 'ftable-input-field-container' : ''),
             attributes: {
-                id: `ftable-input-field-container-div-${fieldName}`,
+                id: this._uniqueId(`ftable-input-field-container-div-${fieldName}`),
             }
         });
 
@@ -1121,7 +1127,7 @@ class FTableFormBuilder {
 
             const visibleInput = FTableDOMHelper.create('input', { 
                 attributes: attributes,
-                id: `Edit-${fieldName}`,
+                id: this._uniqueId(`Edit-${fieldName}`),
                 name: fieldName,
                 type: 'text',
                 placeholder: field.placeholder || null,
@@ -1184,7 +1190,7 @@ class FTableFormBuilder {
         const input = FTableDOMHelper.create('input', { 
             attributes: attributes,
             type: inputType,
-            id: `Edit-${fieldName}`,
+            id: this._uniqueId(`Edit-${fieldName}`),
             className: field.inputClass || null,
             placeholder: field.placeholder || null,
             value: value,
@@ -1206,7 +1212,7 @@ class FTableFormBuilder {
 
     createDatalistInput(fieldName, field, value) {
         const attributes = {
-            list: `${fieldName}-datalist`
+            list: this._uniqueId(`${fieldName}-datalist`)
         };
 
         // Apply inputAttributes
@@ -1219,7 +1225,7 @@ class FTableFormBuilder {
             attributes: attributes,
             type: 'search',
             name: fieldName,
-            id: `Edit-${fieldName}`,
+            id: this._uniqueId(`Edit-${fieldName}`),
             className: field.inputClass || null,
             placeholder: field.placeholder || null,
             value: value
@@ -1227,7 +1233,7 @@ class FTableFormBuilder {
 
         // Create the datalist element
         const datalist = FTableDOMHelper.create('datalist', {
-            id: `${fieldName}-datalist`
+            id: this._uniqueId(`${fieldName}-datalist`)
         });
 
         // Populate datalist options
@@ -1276,7 +1282,7 @@ class FTableFormBuilder {
             attributes: attributes,
             type: 'hidden',
             name: fieldName,
-            id: `Edit-${fieldName}`,
+            id: this._uniqueId(`Edit-${fieldName}`),
             value: value
         });
     }
@@ -1293,7 +1299,7 @@ class FTableFormBuilder {
         return FTableDOMHelper.create('textarea', {
             attributes: attributes,
             name: fieldName,
-            id: `Edit-${fieldName}`,
+            id: this._uniqueId(`Edit-${fieldName}`),
             className: field.inputClass || null,
             placeholder: field.placeholder || null,
             value: value
@@ -1327,6 +1333,10 @@ class FTableFormBuilder {
         // Standard single select
         attributes.name = name;
 
+        if (this._wantsSnapSelect(field.inputClass)) {
+            return this.createCustomSelect(fieldName, field, value, attributes, field.options);
+        }
+
         let options = field.options;
         if (options && field.placeholder !== undefined) {
             const firstValue = Array.isArray(options)
@@ -1339,14 +1349,10 @@ class FTableFormBuilder {
             }
         }
 
-        if (this._wantsSnapSelect(field.inputClass)) {
-            return this.createCustomSelect(fieldName, field, value, attributes, options);
-        }
-
         const select = FTableDOMHelper.create('select', {
             attributes: attributes,
             name: fieldName,
-            id: `Edit-${fieldName}`,
+            id: this._uniqueId(`Edit-${fieldName}`),
             className: field.inputClass || null
         });
         if (options) this.populateSelectOptions(select, options, value);
@@ -1355,7 +1361,7 @@ class FTableFormBuilder {
 
     createCustomMultiSelect(fieldName, field, value, attributes, name) {
         return this._buildMultiSelect({
-            id:          `Edit-${fieldName}`,
+            id:          this._uniqueId(`Edit-${fieldName}`),
             name:        name,
             attributes:  attributes,
             options:     field.options,
@@ -1369,7 +1375,7 @@ class FTableFormBuilder {
 
     createCustomSelect(fieldName, field, value, attributes, options) {
         return this._buildMultiSelect({
-            id:          `Edit-${fieldName}`,
+            id:          this._uniqueId(`Edit-${fieldName}`),
             name:        fieldName,
             attributes:  attributes,
             options:     options || [],
@@ -1423,7 +1429,7 @@ class FTableFormBuilder {
                     parent: wrapper
                 });
 
-                const radioId = `${fieldName}_${index}`;
+                const radioId = this._uniqueId(`${fieldName}_${index}`);
                 const radioAttributes = { };
 
                 // Apply inputAttributes
@@ -1479,7 +1485,7 @@ class FTableFormBuilder {
             className: ['ftable-yesno-check-input', field.inputClass || ''].filter(Boolean).join(' '),
             type: 'checkbox',
             name: fieldName,
-            id: `Edit-${fieldName}`,
+            id: this._uniqueId(`Edit-${fieldName}`),
             value: '1',
             parent: wrapper
         });
@@ -1490,7 +1496,7 @@ class FTableFormBuilder {
             const label = FTableDOMHelper.create('label', {
                 className: 'ftable-yesno-check-fixedlabel',
                 attributes: {
-                    for: `Edit-${fieldName}`,
+                    for: this._uniqueId(`Edit-${fieldName}`),
                 },
                 textContent: field.label,
                 parent: wrapper
@@ -1500,7 +1506,7 @@ class FTableFormBuilder {
             const label = FTableDOMHelper.create('label', {
                 className: 'ftable-yesno-check-text',
                 attributes: {
-                    for: `Edit-${fieldName}`,
+                    for: this._uniqueId(`Edit-${fieldName}`),
                     'data-yes': dataYes,
                     'data-no': dataNo
                 },
@@ -1537,15 +1543,17 @@ class FTableFormBuilder {
                 const value = option.Value !== undefined ? option.Value :
                     option.value !== undefined ? option.value :
                     option; // fallback for string
+                const sel = isSelected(value);
                 const optionElement = FTableDOMHelper.create('option', {
                     value: value,
                     textContent: option.DisplayText || option.text || option,
-                    selected: isSelected(value),
+                    selected: sel,
                     parent: parent
                 });
                 if (option.disabled) {
                     optionElement.disabled = true;
                 }
+                if (sel) optionElement.defaultSelected = true;
                 if (option.Data && typeof option.Data === 'object') {
                     Object.entries(option.Data).forEach(([key, dataValue]) => {
                         optionElement.setAttribute(`data-${key}`, dataValue);
@@ -1567,12 +1575,14 @@ class FTableFormBuilder {
 
         } else if (typeof options === 'object') {
             Object.entries(options).forEach(([key, text]) => {
-                FTableDOMHelper.create('option', {
+                const sel = isSelected(key);
+                const optionElement = FTableDOMHelper.create('option', {
                     value: key,
                     textContent: text,
-                    selected: isSelected(key),
+                    selected: sel,
                     parent: select
                 });
+                if (sel) optionElement.defaultSelected = true;
             });
         }
     }
@@ -1597,7 +1607,7 @@ class FTableFormBuilder {
 
         return FTableDOMHelper.create('input', {
             type: 'file',
-            id: `Edit-${fieldName}`,
+            id: this._uniqueId(`Edit-${fieldName}`),
             name: name,
             className: field.inputClass || null,
             attributes: attributes
@@ -1625,6 +1635,9 @@ class FTable extends FTableEventEmitter {
         
         this.options = this.mergeOptions(options);
         this.verifyOptions();
+        // Unique per table instance so generated ids don't clash when multiple
+        // tables are on the same page (same trick as SnapSelect/FDatepicker).
+        this.instanceId = this.options.tableId || Math.random().toString(36).slice(2, 10);
         this.logger = new FTableLogger(this.options.logLevel);
         this.userPrefs = new FTableUserPreferences('', this.options.saveUserPreferencesMethod);
         this.formBuilder = new FTableFormBuilder(this.options, this);
@@ -1651,6 +1664,10 @@ class FTable extends FTableEventEmitter {
         this.element.ftableInstance = this;
         
         this.init();
+    }
+
+    uniqueId(base) {
+        return `${base}-${this.instanceId}`;
     }
 
     mergeOptions(options) {
@@ -1933,7 +1950,7 @@ class FTable extends FTableEventEmitter {
 
         const select = FTableDOMHelper.create('select', {
             className: 'ftable-page-size-select',
-            id: 'ftable-page-size-select',
+            id: this.uniqueId('ftable-page-size-select'),
             parent: container
         });
 
@@ -2311,7 +2328,7 @@ class FTable extends FTableEventEmitter {
                 } else if (field.type) {
                     searchType = field.type;
                 }
-                const fieldSearchName = 'ftable-toolbarsearch-' + fieldName;
+                const fieldSearchName = this.uniqueId('ftable-toolbarsearch-' + fieldName);
 
                 switch (searchType) {
                     case 'date':
@@ -2320,7 +2337,7 @@ class FTable extends FTableEventEmitter {
                         if (typeof FDatepicker !== 'undefined') {
                             input = FTableDOMHelper.create('input', {
                                 className: 'ftable-toolbarsearch',
-                                id: 'ftable-toolbarsearch-' + fieldName,
+                                id: fieldSearchName,
                                 type: 'text',
                                 placeholder: field.searchPlaceholder || field.placeholder || '',
                                 readOnly: true,
@@ -2450,7 +2467,7 @@ class FTable extends FTableEventEmitter {
                 className: 'ftable-toolbarsearch-reset-button',
                 textContent: this.options.messages.resetSearch,
                 attributes : {
-                    id: 'ftable-toolbarsearch-reset-button'
+                    id: this.uniqueId('ftable-toolbarsearch-reset-button')
                 },
                 parent: resetTh
             });
@@ -2459,7 +2476,7 @@ class FTable extends FTableEventEmitter {
     }
 
     async createSelectForSearch(fieldName, field, isCheckboxValues) {
-        const fieldSearchName = 'ftable-toolbarsearch-' + fieldName;
+        const fieldSearchName = this.uniqueId('ftable-toolbarsearch-' + fieldName);
         const attributes = {
         };
 
@@ -2577,7 +2594,7 @@ class FTable extends FTableEventEmitter {
     }
 
     async createDatalistForSearch(fieldName, field) {
-        const fieldSearchName = 'ftable-toolbarsearch-' + fieldName;
+        const fieldSearchName = this.uniqueId('ftable-toolbarsearch-' + fieldName);
 
         // Create the datalist element first
         const datalistId = `${fieldSearchName}-datalist`;
@@ -3154,7 +3171,7 @@ class FTable extends FTableEventEmitter {
                 const checkbox = FTableDOMHelper.create('input', {
                     attributes: { 
                         type: 'checkbox',
-                        id: `column-${fieldName}`
+                        id: this.uniqueId(`column-${fieldName}`)
                     },
                     parent: label
                 });
@@ -3383,7 +3400,7 @@ class FTable extends FTableEventEmitter {
             this.addToolbarButton({
                 text: item.text || '',
                 className: `ftable-toolbar-item-custom ${item.buttonClass || ''}`,
-                id: item.buttonId || `ftable-toolbar-item-custom-id-${index}`,
+                id: item.buttonId || this.uniqueId(`ftable-toolbar-item-custom-id-${index}`),
                 title: item.tooltip || '',
                 icon: item.icon || null,
                 onClick: typeof item.click === 'function' ? item.click : null
@@ -4685,7 +4702,7 @@ class FTable extends FTableEventEmitter {
             parent: this.elements.pagingGotoArea
         });
 
-        const gotoPageInputId = `ftable-goto-page-${this.options.tableId || 'default'}`;
+        const gotoPageInputId = this.uniqueId('ftable-goto-page');
 
         if (this.options.gotoPageArea === 'combobox') {
             // --- COMBOBOX (dropdown) ---
