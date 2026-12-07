@@ -625,16 +625,10 @@ class FtableModal {
 }
 
 class FTableFormBuilder {
-    constructor(options, table = null) {
+    constructor(options) {
         this.options = options;
-        this.table = table;
         this.dependencies = new Map(); // Track field dependencies
         this.optionsCache = new FTableOptionsCache();
-    }
-
-    // Prefix generated element ids so multiple tables/forms on one page stay unique.
-    _uniqueId(base) {
-        return this.table ? this.table.uniqueId(base) : base;
     }
 
     // Get options for a field, respecting context ('search' prefers searchOptions over options).
@@ -689,7 +683,7 @@ class FTableFormBuilder {
         const container = FTableDOMHelper.create('div', {
             className: (field.type != 'hidden' ? 'ftable-input-field-container' : ''),
             attributes: {
-                id: this._uniqueId(`ftable-input-field-container-div-${fieldName}`),
+                id: `ftable-input-field-container-div-${fieldName}`,
             }
         });
 
@@ -1125,7 +1119,7 @@ class FTableFormBuilder {
 
             const visibleInput = FTableDOMHelper.create('input', { 
                 attributes: attributes,
-                id: this._uniqueId(`Edit-${fieldName}`),
+                id: `Edit-${fieldName}`,
                 name: fieldName,
                 type: 'text',
                 placeholder: field.placeholder || null,
@@ -1188,7 +1182,7 @@ class FTableFormBuilder {
         const input = FTableDOMHelper.create('input', { 
             attributes: attributes,
             type: inputType,
-            id: this._uniqueId(`Edit-${fieldName}`),
+            id: `Edit-${fieldName}`,
             className: field.inputClass || null,
             placeholder: field.placeholder || null,
             value: value,
@@ -1210,7 +1204,7 @@ class FTableFormBuilder {
 
     createDatalistInput(fieldName, field, value) {
         const attributes = {
-            list: this._uniqueId(`${fieldName}-datalist`)
+            list: `${fieldName}-datalist`
         };
 
         // Apply inputAttributes
@@ -1223,7 +1217,7 @@ class FTableFormBuilder {
             attributes: attributes,
             type: 'search',
             name: fieldName,
-            id: this._uniqueId(`Edit-${fieldName}`),
+            id: `Edit-${fieldName}`,
             className: field.inputClass || null,
             placeholder: field.placeholder || null,
             value: value
@@ -1231,7 +1225,7 @@ class FTableFormBuilder {
 
         // Create the datalist element
         const datalist = FTableDOMHelper.create('datalist', {
-            id: this._uniqueId(`${fieldName}-datalist`)
+            id: `${fieldName}-datalist`
         });
 
         // Populate datalist options
@@ -1280,7 +1274,7 @@ class FTableFormBuilder {
             attributes: attributes,
             type: 'hidden',
             name: fieldName,
-            id: this._uniqueId(`Edit-${fieldName}`),
+            id: `Edit-${fieldName}`,
             value: value
         });
     }
@@ -1297,7 +1291,7 @@ class FTableFormBuilder {
         return FTableDOMHelper.create('textarea', {
             attributes: attributes,
             name: fieldName,
-            id: this._uniqueId(`Edit-${fieldName}`),
+            id: `Edit-${fieldName}`,
             className: field.inputClass || null,
             placeholder: field.placeholder || null,
             value: value
@@ -1350,7 +1344,7 @@ class FTableFormBuilder {
         const select = FTableDOMHelper.create('select', {
             attributes: attributes,
             name: fieldName,
-            id: this._uniqueId(`Edit-${fieldName}`),
+            id: `Edit-${fieldName}`,
             className: field.inputClass || null
         });
         if (options) this.populateSelectOptions(select, options, value);
@@ -1359,7 +1353,7 @@ class FTableFormBuilder {
 
     createCustomMultiSelect(fieldName, field, value, attributes, name) {
         return this._buildMultiSelect({
-            id:          this._uniqueId(`Edit-${fieldName}`),
+            id:          `Edit-${fieldName}`,
             name:        name,
             attributes:  attributes,
             options:     field.options,
@@ -1373,7 +1367,7 @@ class FTableFormBuilder {
 
     createCustomSelect(fieldName, field, value, attributes, options) {
         return this._buildMultiSelect({
-            id:          this._uniqueId(`Edit-${fieldName}`),
+            id:          `Edit-${fieldName}`,
             name:        fieldName,
             attributes:  attributes,
             options:     options || [],
@@ -1427,7 +1421,7 @@ class FTableFormBuilder {
                     parent: wrapper
                 });
 
-                const radioId = this._uniqueId(`${fieldName}_${index}`);
+                const radioId = `${fieldName}_${index}`;
                 const radioAttributes = { };
 
                 // Apply inputAttributes
@@ -1483,7 +1477,7 @@ class FTableFormBuilder {
             className: ['ftable-yesno-check-input', field.inputClass || ''].filter(Boolean).join(' '),
             type: 'checkbox',
             name: fieldName,
-            id: this._uniqueId(`Edit-${fieldName}`),
+            id: `Edit-${fieldName}`,
             value: '1',
             parent: wrapper
         });
@@ -1494,7 +1488,7 @@ class FTableFormBuilder {
             const label = FTableDOMHelper.create('label', {
                 className: 'ftable-yesno-check-fixedlabel',
                 attributes: {
-                    for: this._uniqueId(`Edit-${fieldName}`),
+                    for: `Edit-${fieldName}`,
                 },
                 textContent: field.label,
                 parent: wrapper
@@ -1504,7 +1498,7 @@ class FTableFormBuilder {
             const label = FTableDOMHelper.create('label', {
                 className: 'ftable-yesno-check-text',
                 attributes: {
-                    for: this._uniqueId(`Edit-${fieldName}`),
+                    for: `Edit-${fieldName}`,
                     'data-yes': dataYes,
                     'data-no': dataNo
                 },
@@ -1605,7 +1599,7 @@ class FTableFormBuilder {
 
         return FTableDOMHelper.create('input', {
             type: 'file',
-            id: this._uniqueId(`Edit-${fieldName}`),
+            id: `Edit-${fieldName}`,
             name: name,
             className: field.inputClass || null,
             attributes: attributes
@@ -1638,7 +1632,7 @@ class FTable extends FTableEventEmitter {
         this.instanceId = this.options.tableId || Math.random().toString(36).slice(2, 10);
         this.logger = new FTableLogger(this.options.logLevel);
         this.userPrefs = new FTableUserPreferences('', this.options.saveUserPreferencesMethod);
-        this.formBuilder = new FTableFormBuilder(this.options, this);
+        this.formBuilder = new FTableFormBuilder(this.options);
         
         this.state = {
             records: [],
