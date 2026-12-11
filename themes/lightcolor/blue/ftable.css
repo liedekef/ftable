@@ -180,7 +180,7 @@ div.ftable-main-container table.ftable tbody tr > td .ftable-delete-command-butt
   background-color: transparent;
 }
 div.ftable-main-container table.ftable tbody tr > td .ftable-delete-command-button::before {
-  content: "🗑️";
+  content: "🗑";
   font-size: larger;
 }
 div.ftable-main-container table.ftable tbody tr.ftable-no-data-row {
