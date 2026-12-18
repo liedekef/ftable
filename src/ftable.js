@@ -3212,20 +3212,37 @@ class FTable extends FTableEventEmitter {
         // Define minimum width
         const minWidth = 100;
 
+        const rtlEl = self.elements.table || document.documentElement;
+        const isRtl = getComputedStyle(rtlEl).direction === 'rtl';
+
+        let right;
+        if (isRtl) {
+            right = `${window.innerWidth - left}px`;
+            left = 'auto';
+        }
+
         // Position the menu
         self.elements.columnSelectionMenu.style.position = 'absolute';
-        self.elements.columnSelectionMenu.style.left = `${left}px`;
+        self.elements.columnSelectionMenu.style.left = typeof left === 'number' ? `${left}px` : left;
+        self.elements.columnSelectionMenu.style.right = right;
         self.elements.columnSelectionMenu.style.top = `${top}px`;
         self.elements.columnSelectionMenu.style.minWidth = `${minWidth}px`;
         self.elements.columnSelectionMenu.style.boxSizing = 'border-box';
 
-        // Optional: Adjust if menu would overflow right edge
+        // Optional: Adjust if menu would overflow an edge
         const menuWidth = self.elements.columnSelectionMenu.offsetWidth;
         const windowWidth = window.innerWidth;
 
-        if (left + menuWidth > windowWidth) {
+        if (isRtl) {
+            const dr = self.elements.columnSelectionMenu.getBoundingClientRect();
+            if (dr.left < 0) {
+                self.elements.columnSelectionMenu.style.left = '10px';
+                self.elements.columnSelectionMenu.style.right = 'auto';
+            }
+        } else if (left + menuWidth > windowWidth) {
             left = Math.max(10, windowWidth - menuWidth - 10); // 10px margin
             self.elements.columnSelectionMenu.style.left = `${left}px`;
+            self.elements.columnSelectionMenu.style.right = 'auto';
         }
     }
 
