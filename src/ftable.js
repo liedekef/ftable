@@ -3215,16 +3215,10 @@ class FTable extends FTableEventEmitter {
         const rtlEl = self.elements.table || document.documentElement;
         const isRtl = getComputedStyle(rtlEl).direction === 'rtl';
 
-        let right;
-        if (isRtl) {
-            right = `${window.innerWidth - left}px`;
-            left = 'auto';
-        }
-
         // Position the menu
         self.elements.columnSelectionMenu.style.position = 'absolute';
-        self.elements.columnSelectionMenu.style.left = typeof left === 'number' ? `${left}px` : left;
-        self.elements.columnSelectionMenu.style.right = right;
+        self.elements.columnSelectionMenu.style.left = `${left}px`;
+        self.elements.columnSelectionMenu.style.right = 'auto';
         self.elements.columnSelectionMenu.style.top = `${top}px`;
         self.elements.columnSelectionMenu.style.minWidth = `${minWidth}px`;
         self.elements.columnSelectionMenu.style.boxSizing = 'border-box';
@@ -3234,15 +3228,13 @@ class FTable extends FTableEventEmitter {
         const windowWidth = window.innerWidth;
 
         if (isRtl) {
-            const dr = self.elements.columnSelectionMenu.getBoundingClientRect();
-            if (dr.left < 0) {
-                self.elements.columnSelectionMenu.style.left = '10px';
-                self.elements.columnSelectionMenu.style.right = 'auto';
-            }
+            // Right edge of the menu at the click position, growing to the left.
+            // Done via left (not right), so scrollbar width doesn't matter.
+            left = Math.max(window.scrollX, left - menuWidth);
+            self.elements.columnSelectionMenu.style.left = `${left}px`;
         } else if (left + menuWidth > windowWidth) {
             left = Math.max(10, windowWidth - menuWidth - 10); // 10px margin
             self.elements.columnSelectionMenu.style.left = `${left}px`;
-            self.elements.columnSelectionMenu.style.right = 'auto';
         }
     }
 
