@@ -276,6 +276,43 @@ class FTableDOMHelper {
 }
 
 class FTableHttpClient {
+    static normalizeResponse(data) {
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            return data;
+        }
+        if (typeof data.success !== 'boolean' || 'Result' in data) {
+            return data;
+        }
+
+        const payload = data.data;
+        const normalized = (payload && typeof payload === 'object' && !Array.isArray(payload))
+            ? { ...payload }
+            : {};
+        normalized.success = data.success;
+        if (payload !== undefined) {
+            normalized.data = payload;
+        }
+
+        if (!normalized.Result) {
+            normalized.Result = data.success ? 'OK' : 'ERROR';
+        }
+        if (data.success) {
+            if (!normalized.Message) {
+                normalized.Message = typeof payload === 'string'
+                    ? payload
+                    : (normalized.message || '');
+            }
+        } else {
+            if (!normalized.Message) {
+                normalized.Message = typeof payload === 'string'
+                    ? payload
+                    : (normalized.message || normalized.error || '');
+            }
+        }
+
+        return normalized;
+    }
+
     static async request(url, options = {}) {
         const defaults = {
             method: 'GET',
@@ -303,11 +340,11 @@ class FTableHttpClient {
             // Try to parse as JSON, fallback to text
             const contentType = response.headers.get('content-type');
             if (contentType && contentType.includes('application/json')) {
-                return await response.json();
+                return FTableHttpClient.normalizeResponse(await response.json());
             } else {
                 const text = await response.text();
                 try {
-                    return JSON.parse(text);
+                    return FTableHttpClient.normalizeResponse(JSON.parse(text));
                 } catch {
                     return { Result: 'OK', Message: text };
                 }
@@ -832,10 +869,12 @@ class FTableFormBuilder {
         // Only use cache if noCache is NOT set
         if (noCache) {
             try {
-                const response = this.options.forcePost
-                    ? await FTableHttpClient.post(url)
-                    : await FTableHttpClient.get(url);
-                return response.Options || response.options || response || [];
+                const response = FTableHttpClient.normalizeResponse(
+                    this.options.forcePost
+                        ? await FTableHttpClient.post(url)
+                        : await FTableHttpClient.get(url)
+                );
+                return response.Options || response.options || (Array.isArray(response.data) ? response.data : null) || response || [];
             } catch (error) {
                 console.error(`Failed to load options from ${url}:`, error);
                 return [];
@@ -844,10 +883,12 @@ class FTableFormBuilder {
             // Use getOrCreate to prevent duplicate requests
             return await this.optionsCache.getOrCreate(url, {}, async () => {
                 try {
-                    const response = this.options.forcePost
-                        ? await FTableHttpClient.post(url)
-                        : await FTableHttpClient.get(url);
-                    return response.Options || response.options || response || [];
+                    const response = FTableHttpClient.normalizeResponse(
+                        this.options.forcePost
+                            ? await FTableHttpClient.post(url)
+                            : await FTableHttpClient.get(url)
+                    );
+                    return response.Options || response.options || (Array.isArray(response.data) ? response.data : null) || response || [];
                 } catch (error) {
                     console.error(`Failed to load options from ${url}:`, error);
                     return [];
@@ -3508,9 +3549,9 @@ class FTable extends FTableEventEmitter {
         try {
             let result;
             if (typeof cfg.action === 'function') {
-                result = await cfg.action(data, context);
+                result = FTableHttpClient.normalizeResponse(await cfg.action(data, context));
             } else if (typeof cfg.action === 'string') {
-                result = await FTableHttpClient.post(cfg.action, data);
+                result = FTableHttpClient.normalizeResponse(await FTableHttpClient.post(cfg.action, data));
             } else {
                 throw new Error('No valid bulkActions.action provided');
             }
@@ -3701,6 +3742,8 @@ class FTable extends FTableEventEmitter {
             throw new Error('No valid listAction provided');
         }
 
+        data = FTableHttpClient.normalizeResponse(data);
+
         // Validate response
         if (!data || data.Result !== 'OK') {
             throw new Error(data?.Message || 'Invalid response from server');
@@ -3718,6 +3761,7 @@ class FTable extends FTableEventEmitter {
     }
 
     processLoadedData(data) {
+        data = FTableHttpClient.normalizeResponse(data);
         if (data.Result !== 'OK') {
             this.showError(data.Message || 'Unknown error occurred');
             return;
@@ -4294,9 +4338,9 @@ class FTable extends FTableEventEmitter {
         const createAction = this.options.actions.createAction;
         
         if (typeof createAction === 'function') {
-            return await createAction(data);
+            return FTableHttpClient.normalizeResponse(await createAction(data));
         } else if (typeof createAction === 'string') {
-            return await FTableHttpClient.post(createAction, data);
+            return FTableHttpClient.normalizeResponse(await FTableHttpClient.post(createAction, data));
         }
         
         throw new Error('No valid createAction provided');
@@ -4306,9 +4350,9 @@ class FTable extends FTableEventEmitter {
         const updateAction = this.options.actions.updateAction;
         
         if (typeof updateAction === 'function') {
-            return await updateAction(data);
+            return FTableHttpClient.normalizeResponse(await updateAction(data));
         } else if (typeof updateAction === 'string') {
-            return await FTableHttpClient.post(updateAction, data);
+            return FTableHttpClient.normalizeResponse(await FTableHttpClient.post(updateAction, data));
         }
         
         throw new Error('No valid updateAction provided');
@@ -4328,9 +4372,9 @@ class FTable extends FTableEventEmitter {
         }
         
         if (typeof deleteAction === 'function') {
-            return await deleteAction(data);
+            return FTableHttpClient.normalizeResponse(await deleteAction(data));
         } else if (typeof deleteAction === 'string') {
-            return await FTableHttpClient.post(deleteAction, data);
+            return FTableHttpClient.normalizeResponse(await FTableHttpClient.post(deleteAction, data));
         }
         
         throw new Error('No valid deleteAction provided');
@@ -5282,9 +5326,11 @@ class FTable extends FTableEventEmitter {
                 ...params 
             };
 
-            const response = this.options.forcePost
-                ? await FTableHttpClient.post(url, fullParams)
-                : await FTableHttpClient.get(url, fullParams);
+            const response = FTableHttpClient.normalizeResponse(
+                this.options.forcePost
+                    ? await FTableHttpClient.post(url, fullParams)
+                    : await FTableHttpClient.get(url, fullParams)
+            );
 
             if (!response || !response.Record) {
                 throw new Error('Invalid response or missing Record');
