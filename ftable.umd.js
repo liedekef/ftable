@@ -3548,6 +3548,7 @@ class FTable extends FTableEventEmitter {
             button.disabled = false;
         };
 
+        let failed = false;
         try {
             let result;
             if (typeof cfg.action === 'function') {
@@ -3557,15 +3558,20 @@ class FTable extends FTableEventEmitter {
             } else {
                 throw new Error('No valid bulkActions.action provided');
             }
-
-            this.reload();
-            finish();
+            if (result.Result !== 'OK') {
+                const error = new Error(result.Message || 'Bulk action failed');
+                error.serverMessage = result.Message;
+                throw error;
+            }
             this.emit('bulkActionComplete', { data: result, doAction, ids, selectedRows });
         } catch (error) {
-            finish();
-            this.showError(this.options.messages.serverCommunicationError);
+            failed = true;
+            this.showError(error.serverMessage || this.options.messages.serverCommunicationError);
             this.logger.error(`Bulk action failed: ${error.message}`);
             this.emit('bulkActionError', { error, doAction, ids, selectedRows });
+        } finally {
+            this.reload(failed); // keep the selection on failure (failed=true)
+            finish();
         }
     }
 
@@ -3646,7 +3652,7 @@ class FTable extends FTableEventEmitter {
             this.processLoadedData(data);
             this.emit('recordsLoaded', { records: data.Records, serverResponse: data });
         } catch (error) {
-            this.showError(this.options.messages.serverCommunicationError);
+            this.showError(error.serverMessage || this.options.messages.serverCommunicationError);
             this.logger.error(`Load failed: ${error.message}`);
         } finally {
             this.state.isLoading = false;
@@ -3748,7 +3754,10 @@ class FTable extends FTableEventEmitter {
 
         // Validate response
         if (!data || data.Result !== 'OK') {
-            throw new Error(data?.Message || 'Invalid response from server');
+            // if the server returns a Message, we save that in serverMessage, so we can show that
+            const error = new Error(data?.Message || 'Invalid response from server');
+            error.serverMessage = data?.Message;
+            throw error;
         }
 
         // Cache if enabled
@@ -3763,12 +3772,6 @@ class FTable extends FTableEventEmitter {
     }
 
     processLoadedData(data) {
-        data = FTableHttpClient.normalizeResponse(data);
-        if (data.Result !== 'OK') {
-            this.showError(data.Message || 'Unknown error occurred');
-            return;
-        }
-
         this.state.records = data.Records || [];
         this.state.totalRecordCount = data.TotalRecordCount || this.state.records.length;
 
